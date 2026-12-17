@@ -146,6 +146,17 @@ if($('#gser')){
   $('#gser').addEventListener('change',f);$('#gq').addEventListener('input',f);f();
 }
 
+/* ---------- Liste des références d'un type ---------- */
+if($('#tgrid')){
+  const cards=$$('#tgrid .lcard'),sels=$$('.tf'),q=$('#tq');
+  const f=()=>{const words=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;
+    cards.forEach(c=>{const ok=words.every(w=>c.dataset.q.includes(w))&&sels.every(s=>!s.value||(c.dataset[s.dataset.k]||'').split(' ').includes(s.value));c.hidden=!ok;if(ok)n++});
+    $('#tcount').textContent=n+' référence'+(n>1?'s':'');$('#tempty').hidden=n>0;
+    $('#treset').style.visibility=(q.value||sels.some(s=>s.value))?'visible':'hidden'};
+  q.addEventListener('input',f);sels.forEach(s=>s.addEventListener('change',f));
+  $('#treset').addEventListener('click',()=>{q.value='';sels.forEach(s=>s.value='');f()});f();
+}
+
 /* ---------- Galerie produit ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('.gth');if(!b)return;const m=$('#gmain');if(!m)return;
   m.src=b.dataset.src;m.classList.toggle('sym',b.classList.contains('sym'));$$('.gth').forEach(x=>x.classList.toggle('on',x===b))});

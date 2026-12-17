@@ -568,6 +568,84 @@ def generic_type_page(tc, prods):
     ld = {"@context": "https://schema.org", "@type": "ProductGroup", "name": t["nom"], "productGroupID": tc, "description": t["description"].split("\n")[0], "url": f"{DOMAIN}{type_url(tc)}"}
     return f'{t["nom"]} — HELP INDUSTRIE Abidjan', body, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
 
+def has_photo(p):
+    return any(x and "symbole" not in x for x in re.split(r"\s*\|\s*", p.get("image", "")))
+
+def thread_of_p(p):
+    r1 = p.get("raccord_1", "")
+    return re.sub(r"^Filetage mâle ", "", r1) if r1.startswith("Filetage mâle") else ""
+
+def filters_for(t, pp):
+    """[(clé, libellé, valeur(p) -> liste de valeurs, tri)] selon le type."""
+    num = lambda x: float(re.sub(r"[^\d.]", "", x.replace(",", ".")) or 0)
+    if t["kind"] == "verin":
+        F = [("d", "Ø piston", lambda p: [p["diametre"]] if p.get("diametre") else [], num, " mm"),
+             ("c", "Course", lambda p: [p["course"]] if p.get("course") else [], num, " mm")]
+    elif t["kind"] == "raccord":
+        F = [("f", "Forme", lambda p: [p["sous_type"]] if p.get("sous_type") else [], str, ""),
+             ("th", "Filetage", lambda p: [thread_of_p(p)] if thread_of_p(p) else [], str, ""),
+             ("tu", "Ø tube", lambda p: re.findall(r"Ø (\d+)", p.get("raccord_1", "") + " " + p.get("raccord_2", "")), num, " mm")]
+    else:
+        sp = lambda p, *ks: next((v for k, v in specs(p.get("caracteristiques")) for kk in ks if k == kk), "")
+        F = [("fn", "Fonction", lambda p: [sp(p, "Fonction de distributeur")] if sp(p, "Fonction de distributeur") else [], str, ""),
+             ("rc", "Raccord", lambda p: [sp(p, "Raccord de travail pneumatique", "Raccord pneumatique 1", "Raccord de vanne")] if sp(p, "Raccord de travail pneumatique", "Raccord pneumatique 1", "Raccord de vanne") else [], str, ""),
+             ("tn", "Tension", lambda p: [sp(p, "Tension de service")] if sp(p, "Tension de service") else [], str, "")]
+    out = []
+    for k, lab, fn, key, unit in F:
+        vals = sorted({v for p in pp for v in fn(p) if v and len(v) <= 28}, key=key)
+        if len(vals) > 1: out.append((k, lab, fn, vals, unit))
+    return out
+
+def list_card(p, root, F):
+    img = link(p.get("image"), root, "images/produits")
+    u = f'{root}produits/{p["slug"]}.html'
+    ks = [v for k, v in keyspecs_of(p, 3)] if TYPES.get(ptype(p), {}).get("kind") == "generique" else \
+         ([x for x in [p.get("raccord_1", "").replace("Filetage mâle ", ""), p.get("raccord_2", "")] if x] if p.get("raccord_1") else
+          [x for x in [p.get("diametre") and f'Ø {p["diametre"]} mm', p.get("course") and f'course {p["course"]} mm'] if x])
+    q = " ".join([p["reference"], p["nom"], p.get("code_article", ""), p.get("mots_cles", ""), series_label(p)] + ks).lower()
+    da = " ".join(f'data-{k}="{e(" ".join(v.replace(" ", "_") for v in fn(p)))}"' for k, lab, fn, vals, unit in F)
+    return f'''<article class="pcard lcard" data-g="{e(p.get("gamme",""))}" data-q="{e(q)}" {da}><a class="thumb" href="{u}"><img src="{e(img)}" alt="{e(p["nom"])}" loading="lazy"></a><div class="body">
+      <div class="meta"><span class="prod-brand">{e(series_label(p))}</span>{dispo_badge(p.get("disponibilite"))}</div>
+      <h4><a href="{u}">{e(p["reference"])}</a></h4><span class="lname">{e(p["nom"])}</span>
+      {f'<div class="lks">{"".join(f"<span>{e(x)}</span>" for x in ks)}</div>' if ks else ""}
+      <div class="acts"><a class="voir" href="{u}">Voir la fiche</a><button class="add-quote" data-item="{e(p["nom"]+" — réf. "+p["reference"])}"></button></div></div></article>'''
+
+def list_page(tc, prods, after=""):
+    root = "../"; t = TYPES[tc]
+    sr, _, pp = type_stats(tc, prods)
+    def sk(p):
+        n = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", p["reference"])] + [0, 0, 0]
+        return (p.get("gamme", ""), n[:3], p["reference"])
+    cnt = {}
+    for p in pp: cnt[p.get("gamme", "")] = cnt.get(p.get("gamme", ""), 0) + 1
+    pp = sorted(pp, key=lambda p: (-cnt[p.get("gamme", "")],) + sk(p))
+    F = filters_for(t, pp)
+    series = list(dict.fromkeys(p.get("gamme", "") for p in pp))
+    sel = ""
+    if len(series) > 1:
+        sel += '<div class="field"><label for="tf-g">Série</label><select id="tf-g" class="tf" data-k="g"><option value="">Toutes</option>' + "".join(f'<option value="{e(g)}">{e(series_label(next(p for p in pp if p.get("gamme") == g)))}</option>' for g in series) + '</select></div>'
+    for k, lab, fn, vals, unit in F:
+        sel += f'<div class="field"><label for="tf-{k}">{e(lab)}</label><select id="tf-{k}" class="tf" data-k="{k}"><option value="">Tous</option>' + "".join(f'<option value="{e(v.replace(" ", "_"))}">{e(v)}{unit}</option>' for v in vals) + '</select></div>'
+    cards = "".join(list_card(p, root, F) for p in pp)
+    others = "".join(type_card(o, prods, root) for o, ot in TYPES.items() if ot["categorie"] == t["categorie"] and o != tc)
+    adv = "".join(f"<li>{e(a)}</li>" for a in re.split(r"\s*\|\s*", t.get("avantages", "")) if a)
+    body = page_head(root, [("Catalogue", "catalogue.html"), (t["categorie"], cat_url(t["categorie"])), (t["nom"], "")], e(t["categorie"]), e(t["nom"]),
+                     f'{len(pp)} référence{"s" if len(pp) > 1 else ""} · {e(t["resume"])}') + f'''
+<section class="lsec" id="references"><div class="wrap">
+  <div class="lfilter"><div class="field lsearch"><label for="tq">Rechercher</label><input id="tq" type="search" placeholder="Référence, n° d'article, caractéristique…"></div>{sel}<button type="button" class="lreset" id="treset">Effacer</button><span id="tcount" class="rcnt"></span>{'<a href="#configurateur" class="btn btn-primary lcfg">Configurer un vérin ↓</a>' if 'id="configurateur"' in after else ""}</div>
+  <div class="cat-grid lgrid" id="tgrid">{cards}</div>
+  <p class="lempty" id="tempty" hidden>Aucune référence ne correspond. <a href="{root}contact.html?objet={html.escape("Recherche : " + t["nom"]).replace(" ", "%20")}">Demandez-nous la pièce →</a></p>
+</div></section>
+{after}
+<section class="similar"><div class="wrap gamme-cols">
+  <div><span class="eyebrow">À propos</span><h2 style="font-size:clamp(1.4rem,2.6vw,1.9rem);margin:.6rem 0 1rem">{e(t["nom"])}</h2>{"".join(f'<p class="gtext">{e(x)}</p>' for x in t["description"].split(chr(10)))}{f'<ul class="svc-list" style="grid-template-columns:1fr;margin-top:1rem">{adv}</ul>' if adv else ""}</div>
+  <div><span class="eyebrow">Par marque et série</span><div class="sinfos" style="margin-top:1rem">{series_info(sr)}</div>
+  <div class="docs" style="margin-top:1.4rem">{docs_for(sr)}<a class="doc" href="{root}contact.html?objet={html.escape("Question : " + t["nom"]).replace(" ", "%20")}"><span class="di">@</span><span><b>Une question ?</b><small>Réponse de nos techniciens sous 24 h</small></span></a></div></div>
+</div></section>
+{f'<section><div class="wrap"><div class="sec-head"><div><span class="eyebrow">{e(t["categorie"])}</span><h2 style="font-size:clamp(1.6rem,3vw,2.2rem)">Autres types</h2></div></div><div class="gcards two">{others}</div></div></section>' if others else ""}'''
+    ld = {"@context": "https://schema.org", "@type": "ProductGroup", "name": t["nom"], "productGroupID": tc, "description": t["description"].split("\n")[0], "url": f"{DOMAIN}{type_url(tc)}"}
+    return f'{t["nom"]} — HELP INDUSTRIE Abidjan', body, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
+
 def verin_type_page(tc, prods):
     root = "../"; t = TYPES[tc]
     sr, diam, pp = type_stats(tc, prods)
@@ -618,6 +696,7 @@ def verin_type_page(tc, prods):
     </div>
   </div>
 </div></section>''' if cfg else ""
+    return list_page(tc, prods, config)
     body = page_head(root, [("Catalogue", "catalogue.html"), (t["categorie"], cat_url(t["categorie"])), (t["nom"], "")], "", "", "").replace("<h1></h1>", "") + f'''
 <section style="padding-top:2.4rem"><div class="wrap prod-hero">
   <div class="media gmedia reveal">{type_svg(t)}<span class="gnorm big">{e(t["norme"])}</span></div>
@@ -791,7 +870,7 @@ def main():
     for g in load_gammes(): SERIES[g["code"]] = g
     for t in TYPES.values():
         if t["categorie"] not in [c for c, _ in CATS]: CATS.append((t["categorie"], slug_cat(t["categorie"])))
-    prods = load_products()
+    prods = [p for p in load_products() if has_photo(p)]
     seen = {}
     for p in prods:
         for k in ["serie", "sous_type", "raccord_1", "raccord_2", "marque", "categorie", "famille", "description_courte", "disponibilite", "image", "gamme", "diametre", "course", "code_article"]: p.setdefault(k, "")
@@ -823,7 +902,7 @@ def main():
         title, body = category_page(c, prods)
         W(cat_url(c), layout("../", title, f"{c} : tous les types et références disponibles chez HELP INDUSTRIE à Abidjan.", body, "catalogue", DOMAIN + cat_url(c), "", nav)); urls.append(cat_url(c))
     for tc, t in TYPES.items():
-        title, body, ld = {"raccord": raccord_type_page, "generique": generic_type_page}.get(t["kind"], verin_type_page)(tc, prods)
+        title, body, ld = verin_type_page(tc, prods) if t["kind"] == "verin" else list_page(tc, prods)
         W(type_url(tc), layout("../", title, f'{t["nom"]} : {t["resume"]} Références, caractéristiques et devis chez HELP INDUSTRIE à Abidjan.', body, "catalogue", DOMAIN + type_url(tc), ld, nav)); urls.append(type_url(tc))
     for p in prods:
         same = [s for s in prods if s is not p and ptype(s) == ptype(p) and s.get("sous_type") == p.get("sous_type") and s.get("diametre") == p.get("diametre")]
