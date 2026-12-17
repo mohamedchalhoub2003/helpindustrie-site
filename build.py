@@ -385,10 +385,11 @@ def rac_svg(st, cls="ph-svg"):
     return f'<svg class="{cls}" viewBox="0 0 200 140" fill="none" stroke="currentColor" stroke-width="3">{body}</svg>'
 
 def type_svg(t, cls="ph-svg"):
+    if t["kind"] == "generique": return gen_svg(t.get("dessin", ""), cls)
     if t["kind"] == "raccord": return rac_svg("Coudé fileté" if t.get("dessin") == "coude" else "Fileté mâle", cls)
     return cyl_svg(t.get("dessin", ""), cls)
 def prod_svg(p, cls="ph-svg"):
-    if p.get("sous_type"): return rac_svg(p["sous_type"], cls)
+    if p.get("sous_type") and TYPES.get(ptype(p), {}).get("kind") == "raccord": return rac_svg(p["sous_type"], cls)
     t = TYPES.get(ptype(p)); return type_svg(t, cls) if t else cyl_svg("", cls)
 
 def pcard(s, root):
@@ -409,7 +410,10 @@ def type_stats(tc, prods):
 
 def type_card(tc, prods, root):
     t = TYPES[tc]; sr, diam, pp = type_stats(tc, prods)
-    if t["kind"] == "raccord":
+    if t["kind"] == "generique":
+        ser_ = list(dict.fromkeys(series_label(p) for p in pp))
+        dl = f'<div><dt>Séries</dt><dd>{e(", ".join(ser_[:4]))}{"…" if len(ser_) > 4 else ""}</dd></div>'
+    elif t["kind"] == "raccord":
         tubes = sorted({int(x) for p in pp for x in re.findall(r"Ø (\d+)", p.get("raccord_1", "") + " " + p.get("raccord_2", ""))})
         dl = f'<div><dt>Ø tube</dt><dd>{" · ".join(map(str, tubes))} mm</dd></div><div><dt>Forme</dt><dd>{"Coudée à 90°" if t.get("dessin") == "coude" else "Droite"}</dd></div>'
     else:
@@ -417,7 +421,7 @@ def type_card(tc, prods, root):
         dl = f'<div><dt>Ø piston</dt><dd>{diam[0]} à {diam[-1]} mm</dd></div><div><dt>Norme</dt><dd>{e(t["norme"])}</dd></div>' if diam else ""
     brands = sorted({p["marque"] for p in pp})
     return f'''<a class="gcard" href="{root}{type_url(tc)}">
-      <div class="gvis"><span class="gnorm">{e(t["norme"])}</span>{type_svg(t)}</div>
+      <div class="gvis">{f'<span class="gnorm">{e(t["norme"])}</span>' if t.get("norme") else ""}{type_svg(t)}</div>
       <div class="gbody"><span class="eyebrow">{e(t["categorie"])}</span><h3>{e(t["nom"])}</h3><p>{e(t["resume"])}</p>
       <dl>{dl}</dl><span class="more">{len(pp)} référence{"s" if len(pp) > 1 else ""}{" · " + e(", ".join(brands)) if brands else ""} →</span></div></a>'''
 
@@ -450,7 +454,9 @@ def category_page(c, prods):
     tcs = [tc for tc, t in TYPES.items() if t["categorie"] == c]
     cards = "".join(type_card(tc, prods, root) for tc in tcs)
     cmp = ""
-    if all(TYPES[tc]["kind"] == "verin" for tc in tcs):
+    vtcs = [tc for tc in tcs if TYPES[tc]["kind"] == "verin"]
+    if len(vtcs) > 1:
+        tcs_all, tcs = tcs, vtcs
         rows = []
         def agg(tc):
             sr, diam, pp = type_stats(tc, prods)
@@ -461,6 +467,7 @@ def category_page(c, prods):
         line = lambda lab, k: f"<tr><th>{lab}</th>" + "".join(f"<td>{e(A[tc][k])}</td>" for tc in tcs) + "</tr>"
         cmp = f'''<div class="compare reveal"><h3>Quel vérin choisir&nbsp;?</h3><table class="specs cmp"><thead><tr><th></th>{head}</tr></thead><tbody>
           {line("En bref", "resume")}{line("Norme", "norme")}{line("Diamètres", "diam")}{line("Idéal pour", "app")}</tbody></table></div>'''
+        tcs = tcs_all
     n = sum(1 for p in prods if TYPES.get(ptype(p), {}).get("categorie") == c)
     others = "".join(cat_card(o, prods, root) for o, _ in CATS if o != c)
     body = page_head(root, [("Catalogue", "catalogue.html"), (c, "")], "", e(c), f"{len(tcs)} type{'s' if len(tcs) > 1 else ''} de {c.lower()}, {n} références. Choisissez le type qui correspond à votre besoin.") + f'''
@@ -478,6 +485,88 @@ def series_info(sr):
 def docs_for(sr):
     return "".join(f'<a class="doc" href="{e(u)}" target="_blank" rel="noopener"><span class="di">{ic}</span><span><b>{lab}</b><small>{sub}</small></span></a>'
                    for g in sr for u, ic, lab, sub in [(g.get("catalogue"), "PDF", f"Catalogue {g['marque']} {g['code']}", "Caractéristiques, dimensions, codes de commande")] if u)
+
+GEN_ICON = {  # pictos génériques (viewBox 0 0 200 140)
+ "distributeur": '<rect x="30" y="44" width="120" height="44" rx="4"/><path d="M60 44v44M90 44v44M120 44v44" opacity=".35"/><rect x="150" y="50" width="34" height="32" rx="3" fill="currentColor" stroke="none" opacity=".9"/><path d="M52 88v20M90 88v20M128 88v20M70 44V28M110 44V28"/>',
+ "terminal": '<rect x="20" y="78" width="160" height="30" rx="3"/>' + "".join(f'<rect x="{30+i*36}" y="34" width="26" height="44" rx="3"/><rect x="{34+i*36}" y="22" width="18" height="12" fill="currentColor" stroke="none" opacity=".9"/>' for i in range(4)),
+ "accessoire": '<rect x="24" y="50" width="152" height="40" rx="4"/><circle cx="52" cy="70" r="8"/><circle cx="100" cy="70" r="8"/><circle cx="148" cy="70" r="8"/><path d="M24 100h152" opacity=".4"/>',
+ "namur": '<rect x="40" y="40" width="90" height="50" rx="4"/><rect x="130" y="46" width="40" height="38" rx="3" fill="currentColor" stroke="none" opacity=".9"/><path d="M40 100h90M60 90v10M110 90v10M70 40V26h30v14"/>',
+ "manuel": '<rect x="40" y="56" width="110" height="40" rx="4"/><path d="M95 56V30"/><circle cx="95" cy="24" r="10" fill="currentColor" stroke="none"/><path d="M60 96v18M95 96v18M130 96v18"/>',
+ "logique": '<rect x="50" y="36" width="100" height="68" rx="6"/><path d="M20 56h30M20 84h30M150 70h30"/><path d="M78 56h20a14 14 0 0 1 0 28H78z" fill="currentColor" stroke="none" opacity=".9"/>',
+ "vanne-bille": '<path d="M10 62h50M140 62h50M10 82h50M140 82h50" opacity=".6"/><rect x="60" y="50" width="80" height="44" rx="6"/><circle cx="100" cy="72" r="16"/><path d="M92 72h16" stroke-width="5"/><path d="M100 50V34"/><rect x="72" y="10" width="56" height="24" rx="3" fill="currentColor" stroke="none" opacity=".9"/>',
+ "vanne-siege": '<path d="M10 90h50M140 90h50M10 110h50M140 110h50" opacity=".6"/><path d="M60 84h80v32H60z"/><path d="M100 84L130 30"/><rect x="112" y="6" width="44" height="34" rx="6" transform="rotate(30 134 23)" fill="currentColor" stroke="none" opacity=".9"/>',
+ "electrovanne": '<path d="M10 92h50M140 92h50M10 112h50M140 112h50" opacity=".6"/><rect x="60" y="84" width="80" height="36" rx="5"/><path d="M100 84V64"/><rect x="74" y="20" width="52" height="44" rx="4" fill="currentColor" stroke="none" opacity=".9"/><path d="M126 34h20" />',
+ "manchon": '<path d="M10 60h40M150 60h40M10 84h40M150 84h40" opacity=".6"/><rect x="50" y="46" width="100" height="52" rx="10"/><path d="M60 72c20-16 60-16 80 0c-20 16-60 16-80 0z"/>',
+ "regulateur": '<rect x="56" y="40" width="88" height="60" rx="6"/><circle cx="100" cy="70" r="18"/><path d="M100 70l10-10"/><path d="M20 70h36M144 70h36"/><rect x="84" y="100" width="32" height="24" rx="3" fill="currentColor" stroke="none" opacity=".9"/>',
+ "venturi": '<path d="M14 56h50l20 10h32l20-10h50M14 84h50l20-10h32l20 10h50"/><path d="M100 66V30"/><rect x="86" y="16" width="28" height="14" rx="3" fill="currentColor" stroke="none" opacity=".9"/>',
+ "vacuostat": '<circle cx="100" cy="62" r="36"/><path d="M72 76a32 32 0 1 1 56 0"/><path d="M100 62l-18-14"/><path d="M90 98h20v26H90z" fill="currentColor" stroke="none" opacity=".9"/>',
+ "purgeur": '<rect x="64" y="24" width="72" height="80" rx="10"/><path d="M64 48h72" opacity=".4"/><path d="M100 104v24"/><path d="M30 36h34M136 36h34"/><path d="M92 76c0-10 8-18 8-18s8 8 8 18a8 8 0 0 1-16 0z" fill="currentColor" stroke="none"/>',
+ "fixation": '<rect x="70" y="40" width="60" height="60" rx="6"/><circle cx="100" cy="70" r="14"/><path d="M30 70h40M130 70h40"/><circle cx="30" cy="70" r="8" fill="currentColor" stroke="none"/><circle cx="170" cy="70" r="8" fill="currentColor" stroke="none"/>',
+ "outil": '<path d="M40 110l50-50M90 60l40-40 20 20-40 40"/><path d="M60 40l60 60" opacity=".5"/><rect x="118" y="14" width="30" height="16" rx="3" transform="rotate(45 133 22)" fill="currentColor" stroke="none" opacity=".9"/>',
+}
+def gen_svg(key, cls="ph-svg"):
+    return f'<svg class="{cls}" viewBox="0 0 200 140" fill="none" stroke="currentColor" stroke-width="3">{GEN_ICON.get(key, GEN_ICON["accessoire"])}</svg>'
+
+def keyspecs_of(p, n=3):
+    """Les n premières caractéristiques utiles d'une référence (hors marque/série)."""
+    return [(re.sub(r"\s*\(.*?\)", "", k), v) for k, v in specs(p.get("caracteristiques")) if k][:n]
+
+def generic_type_page(tc, prods):
+    root = "../"; t = TYPES[tc]
+    sr, _, pp = type_stats(tc, prods)
+    pp.sort(key=lambda p: (p.get("gamme", ""), p["reference"]))
+    marques = sorted({p["marque"] for p in pp})
+    series = sorted(dict.fromkeys(p.get("gamme", "") for p in pp), key=lambda g: -sum(1 for p in pp if p.get("gamme") == g))
+    keyspecs = [("Marques", ", ".join(marques)), ("Séries", ", ".join(series_label(p) for p in {p.get("gamme"): p for p in pp}.values())), ("Références", f"{len(pp)} en ligne")]
+    ks = "".join(f'<div><dt>{e(k)}</dt><dd>{e(v)}</dd></div>' for k, v in keyspecs if v)
+    adv = "".join(f"<li>{e(a)}</li>" for a in re.split(r"\s*\|\s*", t["avantages"]) if a)
+    groups = ""
+    for g in series:
+        items = [p for p in pp if p.get("gamme", "") == g]
+        gi = SERIES.get(g, {})
+        rows = ""
+        for p in items:
+            img = link(p.get("image"), root, "images/produits")
+            th = f'<img src="{e(img)}" alt="" loading="lazy">' if img else prod_svg(p)
+            ksp = " · ".join(f"{v}" for k, v in keyspecs_of(p, 3))
+            fu = link(p.get("fiche_technique"), root, "docs")
+            rows += (f'<tr data-mq="{e(p["marque"])}" data-g="{e(g)}" data-q="{e((p["reference"] + " " + p["nom"] + " " + ksp + " " + p.get("code_article","") + " " + p.get("mots_cles","")).lower())}">'
+                     f'<td class="gthm"><a href="{root}produits/{p["slug"]}.html">{th}</a></td>'
+                     f'<td><a href="{root}produits/{p["slug"]}.html" class="sref">{e(p["reference"])}</a><small class="gname">{e(p["nom"])}</small></td>'
+                     f'<td class="gks">{e(ksp)}</td><td>{e(p.get("code_article",""))}</td><td>{dispo_badge(p.get("disponibilite"))}</td>'
+                     f'<td><div class="tact">' + (f'<a href="{e(fu)}" target="_blank" rel="noopener" class="mini">Fiche PDF</a>' if fu else "")
+                     + f'<button class="add-quote" data-item="{e(p["nom"] + " — réf. " + p["reference"])}"></button></div></td></tr>')
+        groups += f'''<div class="rgroup" id="s-{slugify(g)}"><div class="rg-head">{gen_svg(t.get("dessin",""))}<div><h3>{e(gi.get("marque","") + " " + (gi.get("libelle") or g))}</h3><p>{e(gi.get("sous_titre",""))}</p></div></div>
+  <div class="scroll"><table class="specs sizetable gtable"><thead><tr><th></th><th>Référence</th><th>Caractéristiques</th><th>N° article</th><th>Disponibilité</th><th></th></tr></thead><tbody>{rows}</tbody></table></div></div>'''
+    ser_opts = '<option value="">Toutes</option>' + "".join(f'<option value="{e(g)}">{e(SERIES.get(g,{}).get("marque","") + " " + (SERIES.get(g,{}).get("libelle") or g))}</option>' for g in series)
+    others = "".join(type_card(o, prods, root) for o, ot in TYPES.items() if ot["categorie"] == t["categorie"] and o != tc)
+    body = page_head(root, [("Catalogue", "catalogue.html"), (t["categorie"], cat_url(t["categorie"])), (t["nom"], "")], "", "", "").replace("<h1></h1>", "") + f"""
+<section style="padding-top:2.4rem"><div class="wrap prod-hero">
+  <div class="media gmedia reveal">{gen_svg(t.get("dessin",""))}{f'<span class="gnorm big">{e(t["norme"])}</span>' if t.get("norme") else ""}</div>
+  <div class="pinfo">
+    <span class="eyebrow">{e(t["categorie"])}</span>
+    <h1>{e(t["nom"])}</h1>
+    <p class="short" style="margin:.8rem 0 0">{e(t["description"].split(chr(10))[0])}</p>
+    <dl class="keyspecs">{ks}</dl>
+  </div>
+</div></section>
+<section style="padding-top:0" id="refs"><div class="wrap">
+  <div class="sec-head"><div><span class="eyebrow">Trouver ma pièce</span><h2>Toutes les références.</h2></div><p class="lead">Filtrez par série ou tapez une partie de la référence, du n° d'article ou une caractéristique (ex. 5/2, G1/4, 24 V).</p></div>
+  <div class="rfilter"><div class="field"><label for="gser">Série</label><select id="gser">{ser_opts}</select></div><div class="field" style="flex:2"><label for="gq">Rechercher</label><input id="gq" type="search" placeholder="Référence, n° d'article, caractéristique…"></div><span id="rcnt" class="rcnt"></span></div>
+  {groups}
+</div></section>
+<section style="padding-top:0"><div class="wrap gamme-cols">
+  <div><span class="eyebrow">Présentation</span>{"".join(f'<p class="gtext">{e(x)}</p>' for x in t["description"].split(chr(10)))}</div>
+  <div><span class="eyebrow">Points forts</span><ul class="svc-list" style="grid-template-columns:1fr;margin-top:1rem">{adv}</ul></div>
+</div></section>
+<section class="similar"><div class="wrap">
+  <div class="sec-head"><div><span class="eyebrow">Par marque et série</span><h2 style="font-size:clamp(1.6rem,3vw,2.2rem)">Séries proposées</h2></div></div>
+  <div class="sinfos">{series_info(sr)}</div>
+  <div class="docs" style="margin-top:1.4rem">{docs_for(sr)}<a class="doc" href="{root}contact.html?objet={html.escape("Question : " + t["nom"]).replace(" ", "%20")}"><span class="di">@</span><span><b>Une autre référence ?</b><small>Envoyez-nous le code de votre pièce</small></span></a></div>
+</div></section>
+{f'<section><div class="wrap"><div class="sec-head"><div><span class="eyebrow">{e(t["categorie"])}</span><h2 style="font-size:clamp(1.6rem,3vw,2.2rem)">Autres types</h2></div></div><div class="gcards two">{others}</div></div></section>' if others else ""}"""
+    ld = {"@context": "https://schema.org", "@type": "ProductGroup", "name": t["nom"], "productGroupID": tc, "description": t["description"].split("\n")[0], "url": f"{DOMAIN}{type_url(tc)}"}
+    return f'{t["nom"]} — HELP INDUSTRIE Abidjan', body, f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>'
 
 def verin_type_page(tc, prods):
     root = "../"; t = TYPES[tc]
@@ -632,7 +721,7 @@ def raccord_type_page(tc, prods):
 
 def product_page(p, root, similar):
     g = ser(p); tc = ptype(p); t = TYPES.get(tc)
-    marque = p["marque"]; rac = bool(t) and t["kind"] == "raccord"
+    marque = p["marque"]; rac = bool(t) and t["kind"] == "raccord"; gen = bool(t) and t["kind"] == "generique"
     agree = any(b in marque.upper() for b in AGREES)
     img = link(p.get("image"), root, "images/produits")
     gal = [link(x, root, "images/produits") for x in re.split(r"\s*\|\s*", p.get("image", "")) if x.strip()]
@@ -642,6 +731,7 @@ def product_page(p, root, similar):
     tl = f"{root}{type_url(tc)}" if t else f"{root}catalogue.html"
     sl = series_label(p)
     if p.get("description"): desc = p["description"]
+    elif gen: desc = f"{p['description_courte']} Cette référence fait partie de la série {sl} ({t['nom'].lower()}). HELP INDUSTRIE{', distributeur agréé ' + marque + ' à Abidjan,' if agree else ''} vous conseille sur le choix, le montage et les pièces associées."
     elif rac: desc = f"{p['description_courte']} Ce raccord fait partie de la série {sl} : montage et démontage sans outil, pince de serrage en acier inoxydable, filetages revêtus d'étanchéité. HELP INDUSTRIE{', distributeur agréé ' + marque + ' à Abidjan,' if agree else ''} vous conseille sur les tubes et raccords adaptés à votre installation."
     else: desc = f"{p['description_courte']} Ce vérin de la série {sl} appartient à la famille des {t['nom'].lower() if t else 'vérins'}{' (' + t['norme'] + ')' if t else ''}. HELP INDUSTRIE{', distributeur agréé ' + marque + ' à Abidjan,' if agree else ''} vous conseille sur les fixations, capteurs et accessoires adaptés."
     sp = specs(p.get("caracteristiques"))
@@ -653,7 +743,9 @@ def product_page(p, root, similar):
         if u: docs.append(f'<a class="doc" href="{e(u)}" target="_blank" rel="noopener"><span class="di">{ic}</span><span><b>{lab}</b><small>{e(sub)}</small></span></a>')
     ask = f'{root}contact.html?domaine=Fiche&objet=' + html.escape(f"Merci de m'envoyer un document : {item}").replace(" ", "%20")
     docs.append(f'<a class="doc" href="{ask}"><span class="di">@</span><span><b>Demander un document</b><small>Plan, fiche, certificat… sous 24 h</small></span></a>')
-    if rac:
+    if gen:
+        stats = "".join(f'<div class="pstat"><b>{e(v)}</b><small>{e(k)}</small></div>' for k, v in keyspecs_of(p, 3))
+    elif rac:
         stats = "".join(f'<div class="pstat"><b>{e(v.replace("Filetage mâle ", "").replace("Douille enfichable ", "Douille "))}</b><small>Raccordement {i}</small></div>' for i, v in ((1, p.get("raccord_1", "")), (2, p.get("raccord_2", ""))) if v)
     else:
         stats = "".join(x for x in [f'<div class="pstat"><b>Ø {e(p["diametre"])}</b><small>mm piston</small></div>' if p.get("diametre") else "",
@@ -677,7 +769,7 @@ def product_page(p, root, similar):
     <div class="trust">
       {f'<div>{I_SHIELD}Distributeur agréé {e(marque)} à Abidjan</div>' if agree else f'<div>{I_SHIELD}Produit d&#39;origine fabricant</div>'}
       <div>{I_TRUCK}Retrait au comptoir de Treichville ou livraison</div>
-      <div>{I_TOOL}{"Tubes et autres formes de raccords sur demande" if rac else "Fixations, capteurs et accessoires sur demande"}</div>
+      <div>{I_TOOL}{"Tubes et autres formes de raccords sur demande" if rac else "Accessoires et pièces associées sur demande" if gen else "Fixations, capteurs et accessoires sur demande"}</div>
     </div>
   </div>
 </div></section>
@@ -731,7 +823,7 @@ def main():
         title, body = category_page(c, prods)
         W(cat_url(c), layout("../", title, f"{c} : tous les types et références disponibles chez HELP INDUSTRIE à Abidjan.", body, "catalogue", DOMAIN + cat_url(c), "", nav)); urls.append(cat_url(c))
     for tc, t in TYPES.items():
-        title, body, ld = (raccord_type_page if t["kind"] == "raccord" else verin_type_page)(tc, prods)
+        title, body, ld = {"raccord": raccord_type_page, "generique": generic_type_page}.get(t["kind"], verin_type_page)(tc, prods)
         W(type_url(tc), layout("../", title, f'{t["nom"]} : {t["resume"]} Références, caractéristiques et devis chez HELP INDUSTRIE à Abidjan.', body, "catalogue", DOMAIN + type_url(tc), ld, nav)); urls.append(type_url(tc))
     for p in prods:
         same = [s for s in prods if s is not p and ptype(s) == ptype(p) and s.get("sous_type") == p.get("sous_type") and s.get("diametre") == p.get("diametre")]

@@ -687,3 +687,10 @@ header.nav.scrolled{box-shadow:0 8px 24px -18px rgba(28,39,48,calc(var(--s) * .4
 .pdl-ic{flex:none;width:46px;height:54px;display:grid;place-items:center;background:var(--blue,#2FA2DB);color:#fff;font-family:'IBM Plex Mono',monospace;font-size:.75rem;font-weight:700;clip-path:polygon(0 0,72% 0,100% 22%,100% 100%,0 100%)}
 .pdl-t{flex:1;display:flex;flex-direction:column;gap:.15rem}.pdl-t b{font-size:1.05rem}.pdl-t small{color:#6b7785;font-size:.82rem}
 .pdl-go{flex:none;font-weight:700;color:var(--blue,#2FA2DB);font-size:.9rem;white-space:nowrap}
+
+/* types génériques */
+.gtable td{vertical-align:middle}
+.gtable .gthm{width:84px;padding:.4rem}.gtable .gthm img,.gtable .gthm svg{width:76px;height:76px;object-fit:contain;display:block;background:#fff;color:var(--blue)}
+.gtable .gname{display:block;color:var(--grey);font-size:.8rem;margin-top:.15rem}
+.gtable .gks{font-size:.85rem;color:#3a4652;min-width:200px}
+.rfilter input[type=search]{width:100%;padding:.65rem .8rem;border:1px solid var(--line);font:inherit;font-size:16px}
