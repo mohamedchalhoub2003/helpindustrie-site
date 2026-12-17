@@ -343,7 +343,7 @@ def slug_cat(c): return slugify(c)
 def cat_url(c): return f"categories/{slug_cat(c)}.html"
 def type_url(tc): return f"types/{TYPES[tc]['slug']}.html"
 def ser(p): return SERIES.get(p.get("gamme", ""), {})
-def ptype(p): return ser(p).get("type_produit", "")
+def ptype(p): return p.get("type_produit") or ser(p).get("type_produit", "")
 def series_label(p): return f'{p["marque"]} {p.get("serie") or p.get("gamme","")}'.strip()
 
 def opts(s):
@@ -403,9 +403,10 @@ def pcard(s, root):
 
 def type_stats(tc, prods):
     """Valeurs agrégées toutes marques confondues pour un type."""
-    sr = [g for g in SERIES.values() if g.get("type_produit") == tc]
-    diam = sorted({int(d) for g in sr for d in g.get("diametres", "").split(",") if d.strip().isdigit()})
     pp = [p for p in prods if ptype(p) == tc]
+    sr = [g for g in SERIES.values() if g.get("type_produit") == tc]
+    sr += [SERIES[c] for c in dict.fromkeys(p.get("gamme", "") for p in pp) if c in SERIES and SERIES[c] not in sr]
+    diam = sorted({int(d) for g in sr for d in g.get("diametres", "").split(",") if d.strip().isdigit()})
     return sr, diam, pp
 
 def type_card(tc, prods, root):

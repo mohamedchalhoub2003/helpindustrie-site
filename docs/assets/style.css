@@ -711,3 +711,6 @@ header.nav.scrolled{box-shadow:0 8px 24px -18px rgba(28,39,48,calc(var(--s) * .4
 .lempty{padding:2rem 0;color:var(--grey)}
 @media(max-width:760px){.lfilter{position:static}.lfilter .field{min-width:calc(50% - .5rem)}}
 .lfilter .lcfg{white-space:nowrap;padding:.7rem 1rem}
+/* vignettes : l'image entière, jamais rognée */
+.pcard .thumb{position:relative}
+.pcard .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:.8rem}
