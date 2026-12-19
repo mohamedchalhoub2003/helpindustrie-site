@@ -720,3 +720,9 @@ header.nav.scrolled{box-shadow:0 8px 24px -18px rgba(28,39,48,calc(var(--s) * .4
 .blueprint{aspect-ratio:auto;align-self:center;justify-content:center;padding:clamp(1.2rem,2.4vw,2.4rem);overflow:hidden}
 .blueprint svg.cyl{margin:0;max-height:440px}
 @media (min-width:1600px){.hero h1{font-size:5.4rem}.lead{font-size:1.22rem}}
+
+/* accueil sans animation : texte seul, pleine largeur */
+.hero-grid.hero-solo{grid-template-columns:minmax(0,1fr)}
+.hero-solo > div{max-width:980px}
+.hero-solo .lead{max-width:68ch}
+.hero-swoosh{animation:none}
