@@ -214,16 +214,16 @@ def home(cats, n_products):
       <div class="hero-badges"><div>{I_CHECK}Produits d'origine</div><div>{I_CHECK}Stock local</div><div>{I_CHECK}Service après-vente</div></div>
     </div>
     <div class="blueprint reveal" aria-hidden="true">
-      <svg class="cyl" viewBox="0 0 440 300" fill="none">
-        <path d="M120 70 V40 H40 V250 H120 V230" stroke="#C9E3F3" stroke-width="2"/><path d="M300 70 V20 H20 V270 H300 V230" stroke="#C9E3F3" stroke-width="2"/>
-        <path class="flowA" d="M120 70 V40 H40 V250 H120 V230" stroke="#2FA2DB" stroke-width="2.5"/><path class="flowB" d="M300 70 V20 H20 V270 H300 V230" stroke="#9AA9B5" stroke-width="2.5" opacity=".7"/>
-        <rect x="90" y="90" width="240" height="120" rx="8" stroke="#7C8C99" stroke-width="2" fill="#F7FBFE"/>
-        <rect x="80" y="84" width="16" height="132" rx="3" fill="#EAF5FC" stroke="#7C8C99" stroke-width="2"/><rect x="324" y="84" width="16" height="132" rx="3" fill="#EAF5FC" stroke="#7C8C99" stroke-width="2"/>
-        <circle cx="120" cy="80" r="6" fill="#2FA2DB"/><circle cx="300" cy="80" r="6" fill="#9AA9B5"/>
-        <g class="piston"><rect x="110" y="96" width="22" height="108" rx="3" fill="#2FA2DB"/></g>
-        <g class="rod"><rect x="132" y="141" width="250" height="18" rx="3" fill="#B4C0CA"/><rect x="380" y="132" width="18" height="36" rx="3" fill="#B4C0CA"/></g>
-        
-        <g transform="translate(390 60)"><circle r="26" stroke="#7C8C99" stroke-width="2" fill="#FFFFFF"/><path d="M-18 10 A21 21 0 1 1 18 10" stroke="#C9E3F3" stroke-width="3"/>
+      <svg class="cyl" viewBox="0 0 520 300" fill="none">
+        <path d="M100 82 V44 H34 V256 H100 V218" stroke="#C9E3F3" stroke-width="2"/><path d="M262 82 V24 H16 V276 H262 V218" stroke="#C9E3F3" stroke-width="2"/>
+        <path class="flowA" d="M100 82 V44 H34 V256 H100 V218" stroke="#2FA2DB" stroke-width="2.5"/><path class="flowB" d="M262 82 V24 H16 V276 H262 V218" stroke="#9AA9B5" stroke-width="2.5" opacity=".7"/>
+        <rect x="70" y="90" width="220" height="120" rx="8" stroke="#7C8C99" stroke-width="2" fill="#F7FBFE"/>
+        <rect x="60" y="84" width="16" height="132" rx="3" fill="#EAF5FC" stroke="#7C8C99" stroke-width="2"/><rect x="284" y="84" width="16" height="132" rx="3" fill="#EAF5FC" stroke="#7C8C99" stroke-width="2"/>
+        <circle cx="100" cy="82" r="6" fill="#2FA2DB"/><circle cx="262" cy="82" r="6" fill="#9AA9B5"/>
+        <g class="piston"><rect x="82" y="96" width="22" height="108" rx="3" fill="#2FA2DB"/></g>
+        <g class="rod"><rect x="104" y="141" width="226" height="18" rx="3" fill="#B4C0CA"/><rect x="328" y="132" width="18" height="36" rx="3" fill="#B4C0CA"/></g>
+        <path d="M476 120 V180" stroke="#C9E3F3" stroke-width="2" stroke-dasharray="4 6"/>
+        <g transform="translate(476 70)"><circle r="26" stroke="#7C8C99" stroke-width="2" fill="#FFFFFF"/><path d="M-18 10 A21 21 0 1 1 18 10" stroke="#C9E3F3" stroke-width="3"/>
           <g class="gauge-needle"><line x1="0" y1="0" x2="0" y2="-18" stroke="#2FA2DB" stroke-width="2.5" stroke-linecap="round"/></g><circle r="3" fill="#1C2730"/></g>
       </svg>
     </div>
